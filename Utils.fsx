@@ -4,6 +4,14 @@ fsi.ShowDeclarationValues <- false
 
 open System.Text.RegularExpressions
 
+let expect expected actual =
+    if expected = actual then
+        printfn "Correct. %A" actual
+    else
+        printfn "Incorrect, got %A expected %A" actual expected
+
+    actual
+
 let tracePrint format a =
     printfn format a
     a
@@ -82,5 +90,5 @@ module AdventOfCode =
         else
             failwith "No example input found"
 
-    let fetchInput = cacheF _fetchInput
-    let fetchExample = cacheF _fetchExample
+    let fetchInput = _fetchInput
+    let fetchExample = _fetchExample
