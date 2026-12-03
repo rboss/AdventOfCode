@@ -43,6 +43,12 @@ module Array2D =
         else
             None
 
+    let getOrElse (arr2d: 'a[,]) (y, x) elseV =
+        if (y >= 0 && x >= 0 && y < Array2D.length1 arr2d && x < Array2D.length2 arr2d) then
+            arr2d[y, x]
+        else
+            elseV
+
     let flatten (arr2d: 'a[,]) = arr2d |> Seq.cast<'a> |> Seq.toArray
 
 
