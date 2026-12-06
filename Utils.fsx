@@ -28,6 +28,11 @@ let (|Integer|_|) (i: string) =
     | true, v -> Some v
     | false, _ -> None
 
+let (|Char|_|) (i: string) =
+    match System.Char.TryParse i with
+    | true, v -> Some v
+    | false, _ -> None
+
 let (|Regex|_|) pattern str =
     let m = Regex.Match(str, pattern)
 
