@@ -5,37 +5,41 @@ open Utils
 let input = AdventOfCode.fetchInput (2026, 6)
 let example = AdventOfCode.fetchExample (2026, 6)
 
-
 let rowToConnections (row: string) =
     let [| id; connectionsStr |] = row.Split("-")
     let connectionIds = connectionsStr.Split(",")
 
     connectionIds |> Seq.collect (fun connId -> [ (id, connId); (connId, id) ])
 
-let part1 lines =
-    let connectionsMap =
-        lines
-        |> Seq.collect rowToConnections
-        |> Seq.groupBy fst
-        |> Seq.map (fun (key, connSeq) -> key, connSeq |> Seq.map snd |> Seq.toList)
-        |> Map.ofSeq
+let calcConnectionsMap lines =
+    lines
+    |> Seq.collect rowToConnections
+    |> Seq.groupBy fst
+    |> Seq.map (fun (key, connSeq) -> key, connSeq |> Seq.map snd |> Seq.toList)
+    |> Map.ofSeq
 
-    let rec calculateDistances map distances queue =
+let rec calculateDistances map queue =
+    let rec next distances queue =
         match queue with
         | [] -> distances
         | (id, steps) :: rest ->
             match Map.tryFind id distances with
-            | Some dist when steps >= dist -> calculateDistances map distances rest
+            | Some dist when steps >= dist -> next distances rest
             | _ ->
                 let connections = Map.find id map |> List.map (fun id -> (id, steps + 1))
-                calculateDistances map (Map.add id steps distances) (rest @ connections)
+                next (Map.add id steps distances) (rest @ connections)
+
+    next Map.empty queue
+
+let part1 lines =
+    let connectionsMap = calcConnectionsMap lines
 
     connectionsMap
-    |> Map.filter (fun key ids -> List.length ids = 2)
+    |> Map.filter (fun _ ids -> List.length ids = 2)
     |> Map.keys
     |> Seq.map (fun key -> (key, 0))
     |> Seq.toList
-    |> calculateDistances connectionsMap Map.empty
+    |> calculateDistances connectionsMap
     |> Map.toSeq
     |> Seq.sortByDescending snd
     |> (Seq.head >> fst >> int)
@@ -44,97 +48,50 @@ part1 example
 
 part1 input |> expect 1591
 
+let part2 lines target fixedPoints =
+    let connectionsMap = calcConnectionsMap lines
 
-let connectionsMap =
-    input
-    |> Seq.collect rowToConnections
-    |> Seq.groupBy fst
-    |> Seq.map (fun (key, connSeq) -> key, connSeq |> Seq.map snd |> Seq.toList)
-    |> Map.ofSeq
+    let cornerDistances =
+        connectionsMap
+        |> Map.filter (fun key ids -> List.length ids = 2)
+        |> Map.keys
+        |> Seq.map (fun key -> key, calculateDistances connectionsMap [ (key, 0) ])
+        |> Map.ofSeq
 
-let rec calculateDistances map distances queue =
-    match queue with
-    | [] -> distances
-    | (id, steps) :: rest ->
-        match Map.tryFind id distances with
-        | Some dist when steps >= dist -> calculateDistances map distances rest
-        | _ ->
-            let connections = Map.find id map |> List.map (fun id -> (id, steps + 1))
-            calculateDistances map (Map.add id steps distances) (rest @ connections)
+    let corners = connectionsMap |> Map.filter (fun _ ids -> List.length ids = 2)
+    let cornerKeys = corners |> Map.toList |> List.map fst
+    let allCornerPairs = allCombinations cornerKeys
 
-let findPath map start stop =
-    let rec next visited queue =
-        match queue with
-        | [] -> failwith "Could not find target"
-        | (id, path) :: rest ->
-            // printfn "current: %s, %A" id path
+    let width =
+        allCornerPairs
+        |> List.map (fun (a, b) -> Map.find b cornerDistances[a])
+        |> List.min
 
-            if id = stop then
-                path
-            else
-                match Map.tryFind id visited with
-                | Some savedPath when List.length path >= List.length savedPath -> next visited rest
-                | _ ->
-                    let connections = Map.find id map |> List.map (fun id -> id, (id :: path))
-                    next (Map.add id path visited) (rest @ connections)
+    let cornerPairs =
+        allCornerPairs
+        |> List.filter (fun (a, b) -> (Map.find b cornerDistances[a]) = width)
 
-    let intialQueue =
-        (Map.find (start) map |> List.map (fun id -> id, (id :: [ start ])))
+    let findDelta (cornerA, cornerB) (pointId, pointX, pointY) =
+        let dA = cornerDistances[cornerA][pointId]
+        let dB = cornerDistances[cornerB][pointId]
 
-    next Map.empty intialQueue
+        let row = (dA + dB - width) / 2
+        (dA - row - pointX, row - pointY)
 
-let path = findPath connectionsMap "42" "368"
+    let findMatchingDelta targetId (point1, point2, point3) (cornerA, cornerB) =
+        let deltaA = findDelta (cornerA, cornerB) point1
+        let deltaB = findDelta (cornerA, cornerB) point2
+        let deltaC = findDelta (cornerA, cornerB) point3
 
-let cornerDistances =
-    connectionsMap
-    |> Map.filter (fun key ids -> List.length ids = 2)
-    |> Map.keys
-    |> Seq.map (fun key -> calculateDistances connectionsMap Map.empty [ (key, 0) ])
-    |> Seq.toList
+        if (deltaA = deltaB && deltaB = deltaC) then
+            Some <| findDelta (cornerA, cornerB) (targetId, fst deltaA, snd deltaA)
+        else
+            None
 
-let corners = connectionsMap |> Map.filter (fun key ids -> List.length ids = 2)
+    cornerPairs
+    |> List.collect (fun (a, b) -> [ a, b; b, a ])
+    |> List.choose (findMatchingDelta target fixedPoints)
+    |> List.head
 
-cornerDistances |> List.map (Map.find "368")
-
-// "1181", "1537"
-// ("42", "368")
-
-let middle = "1591"
-
-connectionsMap |> Map.find middle
-
-cornerDistances |> List.map (fun mp -> Map.find "1171" mp)
-
-
-
-// The light with ID 1 goes at coordinates 47,30.
-// The light with ID 2 goes at coordinates 29,59.
-// The light with ID 3 goes at coordinates 56,35.
-
-
-
-// 4--9--2
-// |  |  |
-// 1--6--5
-// |  |  |
-// 3--8--7
-
-// 4--9--2--2--5
-// |  |  |  |  |
-// 1--6--5--1--8
-// |  |  |  |  |
-// 3--8--7--2--3
-// |  |  |  |  |
-// 1--6--5--1--8
-
-
-#r "nuget: ScottPlot"
-
-open ScottPlot
-
-let xs = [| 1.0; 2.0; 3.0; 4.0; 5.0 |]
-let ys = [| 3.0; 4.0; 9.0; 16.0; 25.0 |]
-
-let plt = Plot()
-plt.Add.Scatter(xs, ys) |> ignore
-plt.SavePng("coordinates.png", 600, 400) |> ignore
+part2 input "2026" (("1", 47, 30), ("2", 29, 59), ("3", 56, 35))
+|> expect (43, 53)

@@ -41,6 +41,11 @@ let (|Regex|_|) pattern str =
     else
         None
 
+let rec allCombinations lst =
+    match lst with
+    | h :: rest -> List.allPairs [ h ] rest @ allCombinations rest
+    | [] -> []
+
 module Array2D =
     let tryGet (arr2d: 'a[,]) (y, x) =
         if (y >= 0 && x >= 0 && y < Array2D.length1 arr2d && x < Array2D.length2 arr2d) then
