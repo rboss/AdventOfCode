@@ -3,34 +3,39 @@
 open Utils
 
 let rec unfoldUntil (minStrLength: int) (str: string) =
-    let builder = new System.Text.StringBuilder(str, 2 * minStrLength)
-
+    let arr = Array.zeroCreate (minStrLength * 2)
+    str.CopyTo(0, arr, 0, str.Length)
+    let mutable currentLength = str.Length
     let mutable n = 1
 
-    while (builder.Length < minStrLength) do
-        builder.Append(builder.ToString().Substring(n - 1, n) |> Seq.rev |> Seq.toArray)
-        |> ignore
+    while (currentLength < minStrLength) do
+        arr[n - 1 .. (n + n - 2)]
+        |> Array.rev
+        |> fun a -> a.CopyTo(arr, (currentLength))
 
+        currentLength <- currentLength + n
         n <- n + 1
 
-    builder.ToString()
+    arr[0 .. currentLength - 1] |> System.String
 
 let rec findSubstring start length (str: string) =
     let result = unfoldUntil (start + length) str
     result.ToString().Substring(start - 1, length)
 
-let inline nSum n = (1L + n) * n / 2L
-
 let part1 start length str = findSubstring start length str
 
 part1 1349 16 "grbnkwpq" |> expect "krbknbpwkngqpwkr"
 
+let inline nSum n = (1L + n) * n / 2L
+
 let iterationsUntil baseOffset minValue =
-    Seq.initInfinite int64
-    |> Seq.map (fun i -> i, nSum i)
-    |> Seq.map (fun (i, v) -> (i, v + baseOffset))
-    |> Seq.skipWhile (snd >> (>=) minValue)
-    |> (Seq.head >> fst)
+    let rec iterate value n =
+        if value < minValue then
+            iterate (value + n + 1L) (n + 1L)
+        else
+            n
+
+    iterate baseOffset 0L
 
 let findPreviousIndex basePadding passwordLength index =
     let iterations = iterationsUntil basePadding index
@@ -52,6 +57,8 @@ let rec iterateOffsets initialStr passwordLength targetOffset =
 
     next targetOffset |> Seq.toArray |> System.String
 
-iterateOffsets "abcde" 8 100000000000060L
+let part2 start length str = iterateOffsets start length str
 
-iterateOffsets "grbnkwpq" 16 100000000001349L |> expect "bgqkwkrbgqpwnkrb"
+part2 "abcde" 8 100000000000060L
+
+part2 "grbnkwpq" 16 100000000001349L |> expect "bgqkwkrbgqpwnkrb"
